@@ -261,9 +261,9 @@ DATASOURCE_DB=data/myapp.db
   password = "123456"
 ```
 
-- ✅ 简单直接，适合开发和小规模部署
-- ❌ 密码明文存储在配置文件中，安全性较低
-- ❌ 轮换密码需要重启服务
+- 简单直接，适合开发和小规模部署
+- 密码明文存储在配置文件中，安全性较低
+- 轮换密码需要重启服务
 
 ### Vault KV 静态凭证（vault-secret）
 
@@ -331,9 +331,9 @@ docker exec \
   └─→ 使用读取到的凭证连接数据库
 ```
 
-- ✅ 密码不出现在应用配置文件中
-- ✅ 可以在 Vault 中集中管理和轮换密码
-- ❌ 密码仍然是静态的，轮换后需要重启服务
+- 密码不出现在应用配置文件中
+- 可以在 Vault 中集中管理和轮换密码
+- 密码仍然是静态的，轮换后需要重启服务
 
 ### Vault 动态凭证（vault-dynamic）
 
@@ -398,10 +398,10 @@ vault write database/roles/my-role \
 | `vault_auto_renew` | `true` | 是否启用自动续期 |
 | `vault_renew_threshold` | `0.8` | 续期触发时机（租约生命周期的百分比，范围 0.5~0.95） |
 
-- ✅ 凭证自动过期，大幅降低泄露风险
-- ✅ 生产环境最佳实践，符合零信任安全模型
-- ✅ 续期失败时自动重试，无需人工干预
-- ❌ 依赖 Vault 服务，增加基础设施复杂度
+- 凭证自动过期，大幅降低泄露风险
+- 生产环境最佳实践，符合零信任安全模型
+- 续期失败时自动重试，无需人工干预
+- 依赖 Vault 服务，增加基础设施复杂度
 
 
 ## 事务管理
@@ -470,7 +470,9 @@ func deductStock(ctx context.Context) error {
 
 ## GORM 高级配置
 
-以下参数对应 [gorm.Config](https://gorm.io/docs/gorm_config.html)，可按需调整。
+以下参数用于调整 GORM 行为，可按需配置（多数对应 [gorm.Config](https://gorm.io/docs/gorm_config.html)）。
+
+模块不会自动建表或执行迁移，需要在业务代码中自行调用 `datasource.DB().AutoMigrate(...)`。
 
 ```toml
 [datasource]
@@ -502,15 +504,6 @@ func deductStock(ctx context.Context) error {
   # 是否允许全局更新（不带 WHERE 条件），默认 false（强烈不建议开启）
   allow_global_update = false
 
-  # 查询时是否使用 SELECT * 展开所有字段，默认 false
-  query_fields = false
-
-  # 批量创建时的默认批次大小，0 表示不限制
-  create_batch_size = 0
-
-  # 是否将 GORM 错误翻译为人类可读格式，默认 false
-  translate_error = false
-
   # 是否打印所有 SQL（等同于 db.Debug()），默认 false
   debug = false
 ```
@@ -529,7 +522,8 @@ func deductStock(ctx context.Context) error {
 
 [trace]
   enable   = true
-  endpoint = "http://jaeger:14268/api/traces"
+  provider = "otlp"
+  endpoint = "127.0.0.1:4317"
 ```
 
 > trace 集成基于 [otelgorm](https://github.com/uptrace/opentelemetry-go-extra/tree/main/otelgorm)，与 mcube 的 `trace` 模块共享同一 TracerProvider，业务请求的 Span 会自动成为数据库 Span 的父节点。
@@ -541,10 +535,9 @@ func deductStock(ctx context.Context) error {
 | `provider` | `DATASOURCE_PROVIDER` | string | `mysql` | 驱动：`mysql` / `postgres` / `sqlite` |
 | `host` | `DATASOURCE_HOST` | string | `127.0.0.1` | 数据库地址 |
 | `port` | `DATASOURCE_PORT` | int | `3306` | 数据库端口 |
-| `database` | `DATASOURCE_DB` | string | 应用名 | 数据库名（SQLite 为文件路径） |
+| `database` | `DATASOURCE_DB` | string | `app` | 数据库名（SQLite 为文件路径） |
 | `username` | `DATASOURCE_USERNAME` | string | — | 用户名 |
 | `password` | `DATASOURCE_PASSWORD` | string | — | 密码 |
-| `auto_migrate` | `DATASOURCE_AUTO_MIGRATE` | bool | `false` | 自动执行 GORM AutoMigrate（需业务代码配合） |
 | `debug` | `DATASOURCE_DEBUG` | bool | `false` | 打印所有 SQL |
 | `trace` | `DATASOURCE_TRACE` | bool | `true` | 启用 OpenTelemetry 链路追踪 |
 | `credential_mode` | `DATASOURCE_CREDENTIAL_MODE` | string | `static` | 凭证模式：`static` / `vault-secret` / `vault-dynamic` |
@@ -562,6 +555,3 @@ func deductStock(ctx context.Context) error {
 | `ignore_relationships_when_migrating` | `DATASOURCE_IGNORE_RELATIONSHIP_WHEN_MIGRATING` | bool | `false` | 迁移时跳过关系 |
 | `disable_nested_transaction` | `DATASOURCE_DISABLE_NESTED_TRANSACTION` | bool | `false` | 禁用嵌套事务 |
 | `allow_global_update` | `DATASOURCE_ALL_GLOBAL_UPDATE` | bool | `false` | 允许无 WHERE 的全局更新 |
-| `query_fields` | `DATASOURCE_QUERY_FIELDS` | bool | `false` | 查询时展开所有字段 |
-| `create_batch_size` | `DATASOURCE_CREATE_BATCH_SIZE` | int | `0` | 默认批量创建大小 |
-| `translate_error` | `DATASOURCE_TRANSLATE_ERROR` | bool | `false` | 翻译 GORM 错误信息 |

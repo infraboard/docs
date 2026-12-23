@@ -1,0 +1,115 @@
+# AI 辅助开发
+
+mcube 提供了一份给 AI 编码助手使用的开发规范 skill：`mcube-app-dev`。
+它把设计流程和开发规范写成可执行的步骤，避免 AI 直接开始写代码，或者实现完才发现偏离设计。
+
+## 包含什么
+
+- 概要设计 → 详细设计 → 实施计划 → 实施 → 阶段 review → 整体 review 的流程
+- mcube 能力地图：配置、接口、组件的完整清单和入口
+- 工程骨架、目录和对象注册
+- 接口设计、请求响应和错误码
+- 注释、领域交互、接口组合
+- 优先使用 mcube 的数据库、Redis、缓存、分布式锁、异常等公共组件
+- 适配器与测试替身
+- 设计和 review 模板
+
+完整内容在 mcube 仓库的 [skills/mcube-app-dev](https://github.com/infraboard/mcube/tree/master/skills/mcube-app-dev)：
+
+- [SKILL.md](https://github.com/infraboard/mcube/blob/master/skills/mcube-app-dev/SKILL.md)
+- [references](https://github.com/infraboard/mcube/tree/master/skills/mcube-app-dev/references)
+- [templates](https://github.com/infraboard/mcube/tree/master/skills/mcube-app-dev/templates)
+
+## 安装
+
+### 一键安装
+
+可以用 Agent Skills CLI 直接安装（需要 Node.js 22.20+）：
+
+```bash
+npx skills add infraboard/mcube --skill mcube-app-dev
+```
+
+命令默认安装到当前项目，会询问要安装到哪些编码助手。想一次装到常用助手，可以显式指定：
+
+```bash
+npx skills add infraboard/mcube --skill mcube-app-dev \
+  -a cursor -a claude-code -a codex -a gemini-cli \
+  -a github-copilot -a opencode -a windsurf -a cline -y
+```
+
+`npx skills add` 支持 70 多个编码助手，也可以用 `--all` 安装到所有支持的助手。
+安装后大多数助手共用 `.agents/skills/mcube-app-dev/`，Claude Code 使用
+`.claude/skills/mcube-app-dev/`，skills CLI 会处理好链接。
+
+全局安装加 `-g`。安装后项目里会生成 `skills-lock.json`，团队成员拉代码后执行
+`npx skills install` 就能恢复 skill。
+
+### 手动安装
+
+新项目也可以用 mcube 的 CLI 生成：
+
+```bash
+go install github.com/infraboard/mcube/v2/cmd/mcube@latest
+mcube init
+```
+
+初始化时会询问项目包名、描述和是否生成样例。无论是否生成样例，项目里都会有
+`.agents/skills/mcube-app-dev/`，以及给不同助手的入口说明：`AGENTS.md`、`CLAUDE.md`、
+`GEMINI.md` 和 `.github/copilot-instructions.md`。
+
+生成后进入项目目录即可运行：
+
+```bash
+go mod tidy
+go run .
+```
+
+默认监听 `127.0.0.1:8080`。生成样例时可以通过
+`http://127.0.0.1:8080/api/<项目名>/v1/helloworld/?name=mcube` 验证示例接口。
+
+已有项目可以手动复制 skill 目录：
+
+```bash
+mkdir -p .agents/skills
+cp -R /path/to/mcube/skills/mcube-app-dev .agents/skills/
+```
+
+通用目录 `.agents/skills/` 可用于 Cursor、Codex、Gemini CLI、GitHub Copilot、OpenCode、
+Windsurf、Cline 等助手；Claude Code 使用 `.claude/skills/`。
+
+### 提示 AI 使用
+
+用 `mcube init` 生成的项目已经准备好了各助手的入口说明。手动安装时，在项目根目录的
+`AGENTS.md`（Claude Code 是 `CLAUDE.md`，Gemini CLI 是 `GEMINI.md`）里加一段提示，
+路径按 skill 的实际安装位置填写。下面是通用目录的示例：
+
+```markdown
+## mcube 应用开发
+
+做 mcube 应用的设计、实现或评审前，先读 `.agents/skills/mcube-app-dev/SKILL.md`。
+```
+
+## 和 AI 对话的方式
+
+建议按阶段把任务交给 AI，每次都让它在设计或 review 产物上停下来：
+
+```text
+按 mcube-app-dev skill 为「用户注册」写概要设计，
+写到 docs/design/user-register/01-overview-design.md，先不要写代码。
+```
+
+```text
+按 skill 写详细设计，补上接口、错误码和测试适配器。
+```
+
+```text
+按 skill 生成实施计划，列出文件、验证命令和风险。
+```
+
+```text
+按已确认的设计实施，并做阶段 review，列出偏差和处理方式。
+```
+
+实现如果和设计不一致，skill 要求 AI 判断是落地问题还是设计问题：
+落地错了改实现；落地更合理就修订设计并记录原因；设计有根本问题则停止实施，重新进入设计评审。

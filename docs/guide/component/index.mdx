@@ -1,1 +1,28 @@
 # 概述
+
+mcube 通过 IoC 容器装配组件。程序入口调用 `ioc.DevelopmentSetup()` 加载配置并初始化组件, 然后导入对应组件包使用。
+
+## 数据存储
+
+- [关系型数据库（datasource）](./mysql.md)
+- [MongoDB](./mongo.md)
+- [Redis](./redis.md)
+- [Vault](./vault.md)
+
+## 消息
+
+- [Kafka](./kafka.md)
+- [NATS](./nats.md)
+- [RabbitMQ](./rabbitmq.md)
+- [消息总线](./bus.md)
+
+## 基础能力
+
+- [数据缓存](./cache.md)
+- [内存缓存（go_cache）](./gocache.md)
+- [分布式锁](./lock.md)
+- [IP 位置解析](./ip2region.md)
+- [定时任务（mcron）](./mcron.md)
+- [数据校验](./validator.md)
+
+每个组件的配置都可以写在 `etc/application.toml` 的对应 section, 也可以通过环境变量覆盖, 环境变量使用 `组件名大写_字段名大写` 的格式, 例如 `CACHE_TTL`、`KAFKA_BROKERS`。具体字段见各组件页面。

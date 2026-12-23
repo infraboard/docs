@@ -2,7 +2,7 @@ import { Tab, Tabs } from '@rspress/core/theme';
 
 # MongoDB 数据库操作
 
-monogodb 有Go语言官方SDK, 因此直接使用[官方SDK Mongo Driver](https://www.mongodb.com/docs/drivers/go/current/quick-start/)来操作MongoDB
+MongoDB 有 Go 语言官方 SDK，因此直接使用[官方 SDK Mongo Driver](https://www.mongodb.com/docs/drivers/go/current/quick-start/)来操作 MongoDB。
 
 ## 配置组件
 
@@ -30,6 +30,26 @@ MONGO_TRACE=true
 </Tab>
 </Tabs>  
 
+导入 `github.com/infraboard/mcube/v2/ioc/config/mongo` 会触发模块自动注册，配置由 IoC 容器在启动时加载。
+
+### Vault 凭证
+
+Mongo 模块支持 `vault-secret` 模式，从 Vault KV v2 读取用户名和密码：
+
+```toml
+[mongo]
+  credential_mode      = "vault-secret"
+  vault_path           = "myapp/mongo"   # 相对于 KV 挂载点
+  vault_username_field = "username"
+  vault_password_field = "password"
+
+[vault]
+  address     = "http://127.0.0.1:8200"
+  auth_method = "token"
+  token       = "hvs.xxxxxx"
+```
+
+`vault_path` 相对于 `kv_mount_path`（默认 `secret`），实际请求路径为 `secret/data/myapp/mongo`。Vault 中必须同时存在用户名和密码字段，否则初始化会报错。该模式仅支持静态的 Vault KV 凭证，不支持动态凭证。对应的环境变量为 `MONGO_CREDENTIAL_MODE`、`MONGO_VAULT_PATH`、`MONGO_VAULT_USERNAME_FIELD`、`MONGO_VAULT_PASSWORD_FIELD`。
 
 ## 基本使用
 
@@ -39,10 +59,14 @@ package main
 import (
 	"fmt"
 
+	"github.com/infraboard/mcube/v2/ioc"
 	"github.com/infraboard/mcube/v2/ioc/config/mongo"
 )
 
 func main() {
+	// 初始化 IoC 容器并加载配置
+	ioc.DevelopmentSetupWithPath("etc/application.toml")
+
 	// 获取mongodb 客户端对象
 	client := mongo.Client()
 	fmt.Println(client)
@@ -53,7 +77,7 @@ func main() {
 }
 ```
 
-## CURD样例
+## CRUD 样例
 
 下面整理了一些CRUD常用方式, 更详细信息请参考[MongoDB CRUD Operations](https://www.mongodb.com/docs/manual/crud/)
 
@@ -92,8 +116,8 @@ docker run -itd -p 27017:27017 --name mongo mongo
 
 直接将对象传入即可:
 ```go
-result := &Restaurant{}
-result, err := coll.InsertOne(context.TODO(),result)
+restaurant := &Restaurant{}
+result, err := coll.InsertOne(context.TODO(), restaurant)
 ```
 
 ### Query
@@ -138,7 +162,7 @@ if err = cursor.All(context.TODO(), &results); err != nil {
 SELECT * FROM inventory WHERE status = "A" AND qty < 30
 ```
 
-如果像构造一个多条件的AND查询, 只需要构建一个map就行, 里面每一对kv就表示一个where条件,比如:
+如果想构造一个多条件的AND查询, 只需要构建一个map就行, 里面每一对kv就表示一个where条件,比如:
 ```go
 // { status: "A", qty: { $lt: 30 } }
 cursor, err := coll.Find(context.TODO(),bson.M{
@@ -190,9 +214,8 @@ cursor, err := coll.Find(context.TODO(),bson.M{"status": "A", "$or": bson.A{
 
 ```go
 // Creates instructions to add the "avg_rating" field to documents
-result := &Restaurant{}
 // Updates the first document that has the specified "_id" value
-result, err := coll.UpdateOne(context.TODO(), bson.M{"_id": "<your id>"}, bson.M{"$set": result})
+result, err := coll.UpdateOne(context.TODO(), bson.M{"_id": "<your id>"}, bson.M{"$set": bson.M{"avg_rating": 4.5}})
 ```
 
 ### Delete
@@ -207,6 +230,5 @@ result, err := coll.UpdateOne(context.TODO(), bson.M{"_id": "<your id>"}, bson.M
 // Deletes the first document that has a "title" value of "Twilight"
 result, err := coll.DeleteOne(context.TODO(),  bson.M{"_id": "<your id>"})
 ```
-
 
 

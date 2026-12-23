@@ -17,22 +17,25 @@ hero:
       light: /mcube-dark-logo.png
     alt: Logo
 features:
-  - title: 开箱即用，功能完备
-    details: 仅需一次配置，即刻拥有健康检查、API文档、应用监控、分布式链路追踪等企业级特性，助你从零快速搭建生产级应用。
-    icon: 🚀
-  - title: 丰富组件，即配即用
-    details: 深度集成MySQL、Kafka、Redis、分布式缓存与锁等主流组件，提供统一、稳定的API，告别复杂配置与兼容性烦恼。
-    icon: 📦
-  - title: 多协议通信枢纽
-    details: 原生支持 HTTP、gRPC、JsonRPC 等多种协议与主流消息中间件，轻松构建高性能、松耦合的分布式应用。
-    icon: 🔀
-  - title: 强大的自定义与扩展能力
-    details: 框架内置控制反转（IoC）容器，允许你以模块化方式轻松封装工具与服务，并注入到项目中灵活调用，大幅提升代码复用与架构整洁度。
-    icon: 🧩
-  - title: 内置可观测性
-    details: 无缝集成指标(Metric)、链路追踪(Trace)、日志(Log)和健康检查(Health)，提供全栈监控能力，让应用状态一目了然。
-    icon: 🩺
-  - title: 架构灵活，无缝演进
-    details: 独创的架构设计同时完美支持单体与微服务。你可随业务增长，轻松将单体应用平滑拆分、迁移至微服务，无需重构。
-    icon: 🫧
+  - title: 配置即用
+    details: 通过配置文件或环境变量接入日志、指标、链路追踪、健康检查、API 文档等能力。
+    link: /guide/config/server
+  - title: 组件集成
+    details: 封装 MySQL、MongoDB、Redis、Kafka、NATS、RabbitMQ 等常用组件，统一初始化与关闭。
+    link: /guide/component/index
+  - title: 多种协议
+    details: 支持 HTTP、gRPC 和 JSON-RPC，按项目需要选择协议的接入方式。
+    link: /guide/api/summary
+  - title: IoC 容器
+    details: 用统一的方式管理对象、配置和依赖关系，负责对象注册与依赖注入。
+    link: /guide/framework/ioc
+  - title: 可观测性
+    details: 内置日志、Metric、Trace 和健康检查，可以按需开启。
+    link: /guide/config/metric
+  - title: 渐进式拆分
+    details: 按业务模块组织代码，需要时把模块从单体拆成独立服务。
+    link: /guide/arch
+  - title: AI 开发规范
+    details: 提供 mcube-app-dev skill，把设计流程、工程约定和 review 门禁交给 AI 助手执行。
+    link: /guide/ai
 ---

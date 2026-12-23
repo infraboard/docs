@@ -2,7 +2,7 @@ import { Tab, Tabs } from '@rspress/core/theme';
 
 # Redis 配置模块
 
-基于 [go-redis](https://github.com/redis/go-redis) 的 Redis 客户端配置模块，集成到 mcube IoC 容器中，支持单节点、集群、哨兵等多种部署模式（通过 `UniversalClient` 自动适配），以及静态凭证、Vault KV 静态凭证两种凭证加载模式。
+基于 [go-redis](https://github.com/redis/go-redis) 的 Redis 客户端配置模块，集成到 mcube IoC 容器中，支持单节点和集群模式（通过 `UniversalClient` 自动适配），以及静态凭证、Vault KV 静态凭证两种凭证加载模式。
 
 ## 环境准备
 
@@ -92,12 +92,12 @@ export REDIS_VAULT_PASSWORD_FIELD=password
 
 ```toml
 [redis]
-  endpoints = ["127.0.0.1:6379"]   # Redis 节点列表，多节点时自动切换为集群/哨兵模式
+  endpoints = ["127.0.0.1:6379"]   # Redis 节点列表，多节点时使用集群模式
   db        = 0                    # 数据库编号，集群模式下无效
   username  = ""                   # ACL 用户名（Redis 6.0+）
   password  = ""                   # 密码
   trace     = true                 # 启用 OpenTelemetry 链路追踪
-  metric    = false                # 启用 Prometheus 指标采集
+  metric    = false                # 启用 OpenTelemetry 指标（需配置 MeterProvider）
 
   # 凭证模式（可选，默认 static）
   credential_mode      = "static"
@@ -126,9 +126,9 @@ export REDIS_VAULT_PASSWORD_FIELD=password
   password        = "123456"
 ```
 
-- ✅ 简单直接，适合开发和小规模部署
-- ❌ 密码明文存储在配置文件中，安全性较低
-- ❌ 轮换密码需要重启服务
+- 简单直接，适合开发和小规模部署
+- 密码明文存储在配置文件中，安全性较低
+- 轮换密码需要重启服务
 
 ### Vault KV 静态凭证（vault-secret）
 
@@ -206,9 +206,9 @@ docker exec \
   └─→ 使用读取到的凭证创建 Redis 客户端
 ```
 
-- ✅ 密码不出现在应用配置文件中
-- ✅ 可以在 Vault 中集中管理密码
-- ❌ 密码仍然是静态的，轮换后需要重启服务
+- 密码不出现在应用配置文件中
+- 可以在 Vault 中集中管理密码
+- 密码仍然是静态的，轮换后需要重启服务
 
 ## 链路追踪
 
@@ -224,19 +224,20 @@ docker exec \
 
 [trace]
   enable   = true
-  endpoint = "http://jaeger:14268/api/traces"
+  provider = "otlp"
+  endpoint = "127.0.0.1:4317"
 ```
 
 > trace 集成基于 [redisotel](https://github.com/redis/go-redis/tree/master/extra/redisotel)，与 mcube 的 `trace` 模块共享同一 TracerProvider。
 
-**Prometheus 指标（可选）：**
+**指标（可选）：**
 
 ```toml
 [redis]
-  metric = true   # 开启 Prometheus 指标，默认 false
+  metric = true   # 开启 OpenTelemetry 指标，默认 false
 ```
 
-开启后会通过 `redisotel` 自动上报连接池大小、命令执行次数、延迟分布等指标。
+开启后会调用 `redisotel.InstrumentMetrics` 注册 Redis 指标。模块不会创建 MeterProvider 或 Prometheus exporter，需要在应用中自行配置 OpenTelemetry MeterProvider 后才会实际导出。
 
 ## 完整配置参数
 
@@ -247,7 +248,7 @@ docker exec \
 | `username` | `REDIS_USERNAME` | string | — | ACL 用户名（Redis 6.0+） |
 | `password` | `REDIS_PASSWORD` | string | — | 密码 |
 | `trace` | `REDIS_TRACE` | bool | `true` | 启用 OpenTelemetry 链路追踪 |
-| `metric` | `REDIS_METRIC` | bool | `false` | 启用 Prometheus 指标采集 |
+| `metric` | `REDIS_METRIC` | bool | `false` | 启用 OpenTelemetry 指标（需自行配置 MeterProvider） |
 | `credential_mode` | `REDIS_CREDENTIAL_MODE` | string | `static` | 凭证模式：`static` / `vault-secret` |
 | `vault_path` | `REDIS_VAULT_PATH` | string | — | Vault KV 路径（相对于挂载点） |
 | `vault_username_field` | `REDIS_VAULT_USERNAME_FIELD` | string | `username` | Vault 返回数据中的用户名字段（可选） |

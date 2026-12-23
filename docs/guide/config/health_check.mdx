@@ -5,8 +5,21 @@ import { Tab, Tabs } from '@rspress/core/theme';
 ## 默认配置
 
 <Tabs>
-  <Tab label="toml">```[health] path = "/healthz" ```</Tab>
-  <Tab label="env">```HTTP_HEALTH_CHECK_PATH="/healthz" ```</Tab>
+  <Tab label="toml">
+
+```toml
+[health]
+  path = "/healthz"
+```
+
+  </Tab>
+  <Tab label="env">
+
+```sh
+HEALTH_HTTP_HEALTH_CHECK_PATH="/healthz"
+```
+
+  </Tab>
 </Tabs>
 
 ## 基本使用
@@ -15,14 +28,11 @@ http://127.0.0.1:8080/healthz
 
 ```json
 {
-  "code": 0,
-  "data": {
-    "status": "SERVING"
-  }
+  "status": "SERVING"
 }
 ```
 
-### Gin框架
+### Gin 框架
 
 ```go
 // 健康检查
@@ -30,13 +40,13 @@ _ "github.com/infraboard/mcube/v2/ioc/apps/health/gin"
 ```
 
 ```sh
-$ mcube/examples/http_gin ‹master*› » go run main.go
+$ go run main.go
 ...
-2024-01-01T15:31:27+08:00 INFO   health/gin/check.go:52 > Get the Health using http://127.0.0.1:8080/healthz component:HEALTH_CHECK
+2026-01-01T00:00:00+08:00 INFO   health/gin/check.go:55 > Get the Health using http://127.0.0.1:8080/healthz ... logger:health_check
 ...
 ```
 
-### GoRestful框架
+### GoRestful 框架
 
 ```go
 // 健康检查
@@ -44,8 +54,8 @@ _ "github.com/infraboard/mcube/v2/ioc/apps/health/restful"
 ```
 
 ```sh
-$ mcube/examples/http_go_restful ‹master*› » go run main.go
+$ go run main.go
 ...
-2023-12-27T11:18:40+08:00 INFO   metric/restful/metric.go:55 > Get the Metric using http://127.0.0.1:8080/metrics component:METRIC
+2026-01-01T00:00:00+08:00 INFO   health/restful/check.go:62 > Get the Health using http://127.0.0.1:8080/healthz ... logger:health_check
 ...
 ```

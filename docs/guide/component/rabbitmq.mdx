@@ -27,7 +27,7 @@ docker run -d \
 ```go
 import (
     "github.com/infraboard/mcube/v2/ioc"
-    _ "github.com/infraboard/mcube/v2/ioc/config/rabbitmq"
+    "github.com/infraboard/mcube/v2/ioc/config/rabbitmq"
 )
 ```
 
@@ -114,8 +114,8 @@ export RABBITMQ_VAULT_URL_FIELD=url
   url             = "amqp://guest:guest@localhost:5672/"
 ```
 
-- ✅ 简单直接，适合开发和小规模部署
-- ❌ 密码明文存储在配置/环境变量中，安全性较低
+- 简单直接，适合开发和小规模部署
+- 密码明文存储在配置/环境变量中，安全性较低
 
 ### Vault KV 静态凭证（vault-secret）
 
@@ -171,9 +171,9 @@ docker exec \
   └─→ 使用读取到的 URL 建立 RabbitMQ 连接
 ```
 
-- ✅ 连接 URL（含密码）不出现在应用配置文件中
-- ✅ 可以在 Vault 中集中管理和审计凭证访问
-- ❌ 当前仅支持静态凭证，Vault 中密码轮换后需重启服务生效
+- 连接 URL（含密码）不出现在应用配置文件中
+- 可以在 Vault 中集中管理和审计凭证访问
+- 当前仅支持静态凭证，Vault 中密码轮换后需重启服务生效
 
 ## 消息模式
 
@@ -326,8 +326,12 @@ err = alertConsumer.TopicSubscribe(ctx, "event_bus_topic", "event_bus.alerts.*",
 
 [trace]
   enable   = true
-  endpoint = "http://jaeger:14268/api/traces"
+  provider = "otlp"
+  endpoint = "jaeger:4317"
+  trace_id_ratio = 1
 ```
+
+`trace` 的 `provider` 默认是 `stdout`、`trace_id_ratio` 默认是 `0`; 上报到 Jaeger 等 OTLP 后端时需要显式设置 `provider = "otlp"` 和大于 0 的采样率。
 
 
 ## 完整配置参数

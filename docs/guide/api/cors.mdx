@@ -1,0 +1,38 @@
+# 跨域（CORS）
+
+`ioc/config/cors` 提供跨域配置，Gin 和 GoRestful 各有一个适配包。按项目使用的框架导入其中一个即可，导入后会注册到 IoC 容器，不用在业务代码里单独加中间件。
+
+## Gin 框架
+
+```go
+import (
+	_ "github.com/infraboard/mcube/v2/ioc/config/cors/gin"
+)
+```
+
+配置对象名是 `gin_cors`：
+
+```toml
+[gin_cors]
+enabled = true
+cors_allowed_headers = ["*"]
+cors_allowed_origins = ["*"]
+cors_allowed_methods = ["HEAD", "OPTIONS", "GET", "POST", "PUT", "PATCH", "DELETE"]
+cors_expose_headers = []
+cors_allow_cookies = false
+max_age = 43200
+```
+
+`max_age` 的单位是秒。环境变量用 `GIN_CORS_` 前缀，例如 `GIN_CORS_ALLOWED_ORIGINS=https://example.com`、`GIN_CORS_ALLOW_COOKIES=true`。
+
+## GoRestful 框架
+
+```go
+import (
+	_ "github.com/infraboard/mcube/v2/ioc/config/cors/gorestful"
+)
+```
+
+配置对象名是 `restful_cors`，字段与 Gin 一样。两边默认值不同：Gin 的允许来源和请求头默认是 `*`，GoRestful 默认是正则形式的 `.*`。
+
+默认配置会开启 CORS 并允许所有来源，适合本地开发。上线前记得在配置里限定 `cors_allowed_origins` 和 `cors_allowed_headers`。

@@ -11,25 +11,30 @@
   },
   {
     "type": "file",
+    "name": "cors",
+    "label": "跨域(CORS)"
+  },
+  {
+    "type": "file",
     "name": "grpc",
     "label": "GRPC"
   },
   {
     "type": "file",
     "name": "json_rpc",
-    "label": "JsonRPC"
+    "label": "JSON-RPC"
   },
   {
     "type": "file",
     "name": "exception",
     "label": "业务异常"
   },
-    {
+  {
     "type": "file",
     "name": "response",
     "label": "接口响应"
   },
-      {
+  {
     "type": "file",
     "name": "musk",
     "label": "接口脱敏"

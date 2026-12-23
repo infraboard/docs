@@ -1,0 +1,35 @@
+# 定时任务（mcron）
+
+`ioc/config/mcron` 封装了 [robfig/cron](https://github.com/robfig/cron)，用来在应用里注册定时任务。模块注册在 `default` 命名空间，应用启动时会自动开始调度。
+
+```go
+import (
+	"github.com/infraboard/mcube/v2/ioc"
+	"github.com/infraboard/mcube/v2/ioc/config/mcron"
+)
+
+func main() {
+	ioc.DevelopmentSetup()
+
+	// 每 5 分钟执行一次
+	_, err := mcron.RunAndAddFunc("*/5 * * * *", func() {
+		fmt.Println("run task")
+	})
+	if err != nil {
+		panic(err)
+	}
+}
+```
+
+`RunAndAddFunc` 会先执行一次任务，再把任务加入调度，所以注册后马上就能看到一次执行。它返回 cron 的任务 ID 和 error。
+
+定时表达式使用 cron 的标准 5 段格式：`分 时 日 月 周`。如果需要手动管理任务，可以退出封装，直接操作底层的 `*cron.Cron`：
+
+```go
+cron := mcron.Get()
+id, err := cron.AddFunc("@hourly", func() {
+	// ...
+})
+```
+
+mcron 没有独立的配置项，也没有 HTTP 接口。导入包并在应用启动前注册任务即可。

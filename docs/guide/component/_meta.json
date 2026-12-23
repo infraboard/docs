@@ -1,57 +1,77 @@
 [
-    {
-        "type": "file",
-        "name": "mysql",
-        "label": "关系型数据库操作"
-    },
-    {
-        "type": "file",
-        "name": "mongo",
-        "label": "MongoDB 数据库操作"
-    },
-    {
-        "type": "file",
-        "name": "redis",
-        "label": "Redis 使用"
-    },
-    {
-        "type": "file",
-        "name": "vault",
-        "label": "Vault 使用"
-    },
-    {
-        "type": "file",
-        "name": "kafka",
-        "label": "Kafka 使用"
-    },
-    {
-        "type": "file",
-        "name": "nats",
-        "label": "NATS 使用"
-    },
-    {
-        "type": "file",
-        "name": "rabbitmq",
-        "label": "RabbitMQ 使用"
-    },
-    {
-        "type": "file",
-        "name": "bus",
-        "label": "消息总线"
-    },
-    {
-        "type": "file",
-        "name": "cache",
-        "label": "数据缓存"
-    },
-    {
-        "type": "file",
-        "name": "lock",
-        "label": "分布式锁"
-    },
-        {
-        "type": "file",
-        "name": "ip2region",
-        "label": "IP位置解析"
-    }
+  {
+    "type": "file",
+    "name": "index",
+    "label": "组件总览"
+  },
+  {
+    "type": "file",
+    "name": "mysql",
+    "label": "关系型数据库操作"
+  },
+  {
+    "type": "file",
+    "name": "mongo",
+    "label": "MongoDB 数据库操作"
+  },
+  {
+    "type": "file",
+    "name": "redis",
+    "label": "Redis 使用"
+  },
+  {
+    "type": "file",
+    "name": "vault",
+    "label": "Vault 使用"
+  },
+  {
+    "type": "file",
+    "name": "kafka",
+    "label": "Kafka 使用"
+  },
+  {
+    "type": "file",
+    "name": "nats",
+    "label": "NATS 使用"
+  },
+  {
+    "type": "file",
+    "name": "rabbitmq",
+    "label": "RabbitMQ 使用"
+  },
+  {
+    "type": "file",
+    "name": "bus",
+    "label": "消息总线"
+  },
+  {
+    "type": "file",
+    "name": "cache",
+    "label": "数据缓存"
+  },
+  {
+    "type": "file",
+    "name": "lock",
+    "label": "分布式锁"
+  },
+  {
+    "type": "file",
+    "name": "gocache",
+    "label": "内存缓存（go_cache）"
+  },
+  {
+    "type": "file",
+    "name": "mcron",
+    "label": "定时任务（mcron）"
+  },
+  {
+    "type": "file",
+    "name": "validator",
+    "label": "数据校验"
+  },
+  {
+    "type": "file",
+    "name": "ip2region",
+    "label": "IP位置解析"
+  }
 ]

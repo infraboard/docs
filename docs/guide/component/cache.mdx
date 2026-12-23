@@ -3,8 +3,8 @@ import { Tab, Tabs } from '@rspress/core/theme';
 # 数据缓存
 
 支持
-+ go cache: 内存缓存
-+ redis: redis缓存
++ go_cache: 内存缓存
++ redis: redis 缓存
 
 ## 配置组件
 
@@ -12,7 +12,7 @@ import { Tab, Tabs } from '@rspress/core/theme';
   <Tab label="toml">
 ```toml
 [cache]
-  # 使用换成提供方, 默认使用GoCache提供的内存缓存, 如果配置为redis 还需要配置redis的配置
+  # 缓存提供方, 默认使用 GoCache 内存缓存; 配置为 redis 时还需要配置 redis
   provider = "go_cache"
   # 单位秒, 默认5分钟
   ttl = 300
@@ -36,23 +36,24 @@ package main
 import (
 	"context"
 
+	"github.com/infraboard/mcube/v2/ioc"
 	"github.com/infraboard/mcube/v2/ioc/config/cache"
 )
 
 type TestStruct struct {
 	Id     string
-	FiledA string
+	FieldA string
 }
 
 func main() {
+	ioc.DevelopmentSetup()
 	ctx := context.Background()
 
-	var v *TestStruct
+	v := &TestStruct{}
 
-	// objectId --->  cached Objected
-	// 获取objectId对应的对象, 如果缓存中有则之间从缓存中获取, 如果没有 则通过提供的ObjectFinder直接获取
+	// 首次调用时通过 ObjectFinder 加载并写入缓存, 之后同样的 objectId 会直接从缓存返回
 	err := cache.NewGetter(ctx, func(ctx context.Context, objectId string) (any, error) {
-		return &TestStruct{Id: objectId, FiledA: "test"}, nil
+		return &TestStruct{Id: objectId, FieldA: "test"}, nil
 	}).Get("objectId", v)
 	if err != nil {
 		panic(err)
@@ -67,20 +68,22 @@ package main
 import (
 	"context"
 
+	"github.com/infraboard/mcube/v2/ioc"
 	"github.com/infraboard/mcube/v2/ioc/config/cache"
 )
 
 type TestStruct struct {
-	FiledA string
+	FieldA string
 }
 
 func main() {
+	ioc.DevelopmentSetup()
 	ctx := context.Background()
 
 	c := cache.C()
 
 	key := "test"
-	obj := &TestStruct{FiledA: "test"}
+	obj := &TestStruct{FieldA: "test"}
 
 	// 设置缓存
 	err := c.Set(ctx, key, obj, cache.WithExpiration(300))
@@ -88,8 +91,8 @@ func main() {
 		panic(err)
 	}
 
-	// 后期缓存
-	var v *TestStruct
+	// 读取缓存
+	v := &TestStruct{}
 	err = c.Get(ctx, key, v)
 	if err != nil {
 		panic(err)

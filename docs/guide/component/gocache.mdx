@@ -1,0 +1,35 @@
+# 内存缓存（go_cache）
+
+`ioc/config/gocache` 封装了 [gcache](https://github.com/bluele/gcache)，提供一个带容量限制的进程内 LRU 缓存。它不依赖外部服务，适合单实例场景或作为本地缓存使用。
+
+```toml
+[go_cache]
+size = 500
+```
+
+`size` 是缓存条目数上限，默认 500。对应的环境变量是 `GO_CACHE_SIZE`。在 Go 代码里通过 `gocache.C()` 获取缓存对象：
+
+```go
+import (
+	"github.com/infraboard/mcube/v2/ioc"
+	"github.com/infraboard/mcube/v2/ioc/config/gocache"
+)
+
+func main() {
+	ioc.DevelopmentSetup()
+
+	cache := gocache.C()
+	_ = cache.Set("user:1", "alice")
+
+	value, err := cache.Get("user:1")
+	if err != nil {
+		// key 不存在或已过期
+		return
+	}
+	fmt.Println(value)
+}
+```
+
+`gocache.C()` 返回的是 `gcache.Cache`，Set、Get、Remove 等操作都沿用 gcache 的接口。
+
+目前缓存模块 `ioc/config/cache` 的默认 provider 就是 `go_cache`。如果需要跨实例共享缓存，再把 provider 设为 `redis`。

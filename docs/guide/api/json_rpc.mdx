@@ -1,15 +1,15 @@
 import { Tab, Tabs } from '@rspress/core/theme';
 
-# JsonRPC
+# JSON-RPC
 
-##  默认配置
+## 配置
 
 <Tabs>
   <Tab label="toml">
 ```toml
 [jsonrpc]
-  # 是否开启HTTP Server, 默认会根据是否有注册得有API对象来自动开启
-  enable = true
+  # 不设置 enable 时, 有注册 RPC 方法会自动开启
+  # enable = true
   # HTTP服务Host
   host = "127.0.0.1"
   # HTTP服务端口
@@ -20,10 +20,10 @@ import { Tab, Tabs } from '@rspress/core/theme';
   </Tab>
   <Tab label="env">
 ```sh
-JSONRPC_ENABLE=false
 JSONRPC_HOST="127.0.0.1"
 JSONRPC_PORT=9090
 JSONRPC_PATH_PREFIX="jsonrpc"
+# JSONRPC_ENABLE=false
 ```
 </Tab>
 </Tabs>
@@ -43,7 +43,7 @@ const (
 )
 
 type HelloService interface {
-	RPCHello(context.Context, *HelloRequest) (*HelloResponse, error)
+	RPCGetUser(context.Context, *HelloRequest) (*HelloResponse, error)
 }
 
 type HelloRequest struct {
@@ -53,10 +53,9 @@ type HelloRequest struct {
 type HelloResponse struct {
 	Message string `json:"message"`
 }
-return nil
 ```
 
-service 客户端实现(安装JSON RPC协议调用服务UserService.RPCGetUser)
+service 客户端实现（按照 JSON-RPC 协议调用服务端 UserService.RPCGetUser）
 ```go
 import (
 	"context"
@@ -87,7 +86,7 @@ type HelloServiceClient struct {
 	client *resty.Client
 }
 
-func (c *HelloServiceClient) RPCHello(ctx context.Context, in *HelloRequest) (*HelloResponse, error) {
+func (c *HelloServiceClient) RPCGetUser(ctx context.Context, in *HelloRequest) (*HelloResponse, error) {
 	body := jsonrpc.NewRequest("UserService.RPCGetUser", in)
 	result := jsonrpc.NewResponse[HelloResponse]()
 
@@ -120,7 +119,7 @@ import (
 // 用户服务
 type UserService struct{}
 
-// RPC 方法：自动注册为 getUser
+// RPC 方法：注册为 UserService.RPCGetUser
 func (s *UserService) RPCGetUser(ctx context.Context, req *service.HelloRequest) (*service.HelloResponse, error) {
 	// 直接使用解析好的请求对象
 	return &service.HelloResponse{
@@ -134,21 +133,12 @@ func main() {
 }
 ```
 
-启动服务
+启动服务。`RegisterService` 会注册所有以 `RPC` 开头的导出方法，方法名为 `类型名.方法名`。
+下面是 `app.name = "mcube_app"` 时的启动日志片段：
 ``` sh {7}
 $ go run server/main.go start
-2025/09/26 19:17:07 init app app[priority: 999] ok.
-2025/09/26 19:17:07 init app trace[priority: 998] ok.
-2025/09/26 19:17:07 init app log[priority: 997] ok.
-2025/09/26 19:17:07 init app grpc[priority: -89] ok.
-2025/09/26 19:17:07 init app http[priority: -99] ok.
-2025-09-26T19:17:07+08:00 INFO   config/jsonrpc/service.go:156 > method: UserService.RPCGetUser --> UserService.RPCGetUser(*service.HelloRequest) app:mcube_app group:default hostname:oldfishmpb-9.local logger:jsonrpc
-2025/09/26 19:17:07 init app jsonrpc[priority: -89] ok.
-2025-09-26T19:17:07+08:00 INFO   ioc/server/server.go:79 > loaded configs: [app.v1 trace.v1 log.v1 grpc.v1 http.v1] app:mcube_app group:default hostname:oldfishmpb-9.local logger:server
-2025-09-26T19:17:07+08:00 INFO   ioc/server/server.go:79 > loaded default: [] app:mcube_app group:default hostname:oldfishmpb-9.local logger:server
-2025-09-26T19:17:07+08:00 INFO   ioc/server/server.go:79 > loaded controllers: [] app:mcube_app group:default hostname:oldfishmpb-9.local logger:server
-2025-09-26T19:17:07+08:00 INFO   ioc/server/server.go:79 > loaded apis: [jsonrpc.v1] app:mcube_app group:default hostname:oldfishmpb-9.local logger:server
-2025-09-26T19:17:07+08:00 INFO   config/jsonrpc/service.go:86 > JSON RPC服务启动成功, 监听地址: http://127.0.0.1:9090/jsonrpc/mcube_app/v1 app:mcube_app group:default hostname:oldfishmpb-9.local logger:jsonrpc
+... > method: UserService.RPCGetUser --> UserService.RPCGetUser(*service.HelloRequest)
+... > JSON RPC服务启动成功, 监听地址: http://127.0.0.1:9090/jsonrpc/mcube_app/v1
 ```
 
 ### 客户端使用
@@ -170,7 +160,7 @@ func main() {
 		panic(err)
 	}
 	// 方法调用
-	resp, err := client.RPCHello(context.Background(), &service.HelloRequest{
+	resp, err := client.RPCGetUser(context.Background(), &service.HelloRequest{
 		MyName: "bob",
 	})
 	if err != nil {

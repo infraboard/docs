@@ -1,0 +1,47 @@
+# 数据校验
+
+`ioc/config/validator` 基于 [go-playground/validator](https://github.com/go-playground/validator) 做结构体字段校验，内置了中文错误提示。
+
+导入包后会在 IoC 容器中注册校验器，启动应用时完成初始化：
+
+```go
+import (
+	"github.com/infraboard/mcube/v2/ioc"
+	"github.com/infraboard/mcube/v2/ioc/config/validator"
+)
+
+type CreateUserRequest struct {
+	Name  string `json:"name" validate:"required"`
+	Email string `json:"email" validate:"required,email"`
+}
+
+func HandleCreateUser(req CreateUserRequest) error {
+	if err := validator.Validate(req); err != nil {
+		return err
+	}
+	// ...
+	return nil
+}
+```
+
+校验失败时返回的 `error` 是中文提示拼接成的字符串。`Validate` 接收结构体本身，不需要传指针。
+
+validator 没有额外配置项，导入后即可使用。在 handler 里可以先绑定参数，再做校验：
+
+```go
+func (h *UserHandler) CreateUser(c *gin.Context) {
+	req := CreateUserRequest{}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Failed(c, exception.NewBadRequest(err.Error()))
+		return
+	}
+
+	if err := validator.Validate(req); err != nil {
+		response.Failed(c, exception.NewBadRequest(err.Error()))
+		return
+	}
+	// ...
+}
+```
+
+也可以直接使用 `validator.Get().Validate(req)`，效果与 `validator.Validate(req)` 相同。

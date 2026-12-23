@@ -1,1 +1,184 @@
 # 接口响应
+
+接口响应包括成功时的业务数据和失败时的异常信息。Gin、GoRestful 的控制器使用各自 `response` 包里的方法返回数据；直接使用 `net/http` 时，可以用 `http/response` 包里的 `Success`、`Failed`，返回统一的 `Data` 结构。
+
+## Gin 框架
+
+`http/gin/response` 提供了两个方法：
+
+```go
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/infraboard/mcube/v2/http/gin/response"
+)
+
+func (h *UserApiHandler) GetUser(c *gin.Context) {
+	u, err := h.svc.GetUser(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		response.Failed(c, err)
+		return
+	}
+
+	response.Success(c, u)
+}
+```
+
+`Success` 直接以 200 状态码把 `u` 输出成 JSON，没有额外的 `{code, data}` 包装。输出前会执行一次[接口脱敏](./musk.md)，结构体字段上的 `mask` tag 会在这里生效。
+
+`Failed` 把 error 转成异常对象输出，HTTP 状态码也取自异常。传入的不是业务异常（普通 `error`）时，按 500 处理。`Failed` 会调用 `c.Abort()`，调用后直接 `return` 即可。
+
+```json
+{
+  "service": "iam",
+  "code": 404,
+  "http_code": 404,
+  "reason": "资源未找到",
+  "message": "user alice not found",
+  "meta": {},
+  "data": null
+}
+```
+
+`service` 为空时会自动补上当前应用名（`app.name`），`code` 是业务异常码。异常的创建和自定义见[业务异常](./exception.md)。
+
+## GoRestful 框架
+
+GoRestful 的用法与 Gin 一致，响应包是 `http/restful/response`：
+
+```go
+import (
+	"github.com/emicklei/go-restful/v3"
+	"github.com/infraboard/mcube/v2/http/restful/response"
+)
+
+func (h *UserApiHandler) GetUser(r *restful.Request, w *restful.Response) {
+	u, err := h.svc.GetUser(r.Request.Context(), r.PathParameter("id"))
+	if err != nil {
+		response.Failed(w, err)
+		return
+	}
+
+	response.Success(w, u)
+}
+```
+
+## 统一响应结构
+
+直接写 `net/http` Handler（或者使用 httprouter）时，可以用 `http/response` 包。它把成功和失败的响应都放在 `response.Data` 里，调用方靠 `code` 判断结果：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `request_id` | string | 请求 ID，排查问题时可以带上 |
+| `code` | int | 业务状态码，0 表示成功 |
+| `type` | string | 数据类型，可省略 |
+| `namespace` | string | 异常所属的服务或模块 |
+| `reason` | string | 异常原因 |
+| `recommend` | string | 处理建议或相关文档地址 |
+| `message` | string | 本次响应的说明 |
+| `data` | any | 成功时返回的业务数据 |
+| `meta` | any | 附加信息 |
+
+除 `code` 外，其它字段没有值时不会出现在 JSON 里。
+
+成功时：
+
+```go
+import (
+	"net/http"
+
+	"github.com/infraboard/mcube/v2/http/response"
+)
+
+func (h *UserApiHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+	response.Success(w, map[string]any{
+		"id":   "u1",
+		"name": "alice",
+	})
+}
+```
+
+```json
+{
+  "code": 0,
+  "data": {
+    "id": "u1",
+    "name": "alice"
+  }
+}
+```
+
+`http/response.Success` 本身不做脱敏，需要的话在返回前调用 `desense.MaskStruct(data)`；Gin 和 GoRestful 的 `Success` 已经内置了这一步。
+
+失败时传入 `error` 即可。`*exception.ApiException` 会被完整地转成响应字段，其它错误按 `CODE_UNKNOWN`（99999）和 HTTP 500 处理：
+
+```go
+err := exception.NewNotFound("user %s not found", "alice").
+	WithNamespace("iam").
+	WithMeta("user_id", "alice")
+
+response.Failed(w, err)
+```
+
+```json
+{
+  "code": 404,
+  "namespace": "iam",
+  "reason": "资源未找到",
+  "message": "资源未找到: user alice not found",
+  "meta": {
+    "user_id": "alice"
+  }
+}
+```
+
+这里的 `message` 取自 `err.Error()`，所以会带上 `reason` 前缀，和 Gin 直接输出异常对象时的内容略有不同。Gin 里也可以把 `c.Writer` 传给 `http/response` 的方法，得到统一的 `{code, data}` 结构。
+
+## 附加信息
+
+`http/response` 的 `Success` 和 `Failed` 都支持下面这些选项：
+
+```go
+response.Success(w, user,
+	response.WithRequestId("3f9f1c2e"),
+	response.WithMeta(map[string]any{"total": 20}),
+)
+
+response.Failed(w, err,
+	response.WithRecommend("https://mcube.top/guide/api/exception.html"),
+)
+```
+
+- `WithRequestId`：设置 `request_id`
+- `WithMeta`：设置顶层 `meta`；失败时也可以用异常的 `WithMeta` 把信息放进异常的 `meta`
+- `WithRecommend`：设置 `recommend`，一般用来给出处理建议或文档地址
+
+## 客户端读取
+
+服务端用 `http/response` 写出 `Data` 时，客户端可以用 `response.GetDataFromBody` 把 `data` 解到目标结构：
+
+```go
+var user User
+
+if err := response.GetDataFromBody(resp.Body, &user); err != nil {
+	var apiErr *exception.ApiException
+	if errors.As(err, &apiErr) {
+		fmt.Println(apiErr.Code, apiErr.Message)
+	}
+	return
+}
+```
+
+`code` 不为 0 时，函数会返回对应的 `*exception.ApiException`；成功时数据会写进 `user`。读取后它会关闭 `resp.Body`，不需要再 `defer resp.Body.Close()`。
+
+## 响应Writer
+
+自定义中间件想拿到实际写出的状态码和响应大小时，可以用 `response.NewResponse` 包装原始的 `http.ResponseWriter`：
+
+```go
+rw := response.NewResponse(w)
+next.ServeHTTP(rw, r)
+
+fmt.Println(rw.Status(), rw.Size(), rw.Written())
+```
+
+`response.Response` 在 `http.ResponseWriter` 和 `http.Flusher` 的基础上，增加了 `Status()`、`Size()`、`Written()` 和 `Before()`。`Before` 注册的函数会在写出响应之前执行，适合在中间件里补充响应头。

@@ -5,6 +5,11 @@
     "label": "架构理念"
   },
   {
+    "type": "file",
+    "name": "ai",
+    "label": "AI 开发"
+  },
+  {
     "type": "dir",
     "name": "framework",
     "label": "框架介绍",

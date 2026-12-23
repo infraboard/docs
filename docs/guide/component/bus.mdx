@@ -12,21 +12,42 @@ import { Tab, Tabs } from '@rspress/core/theme';
 <Tabs>
   <Tab label="toml">
 ```toml
-无
+[bus]
+  # 队列模式使用的组名, 默认使用应用名
+  group = "myapp"
+  # 广播模式下的节点名, 默认使用 hostname
+  node_name = "node-1"
 ```
   </Tab>
   <Tab label="env">
 ```sh
-无
+BUS_GROUP="myapp"
+BUS_NODE_NAME="node-1"
 ```
 </Tab>
-</Tabs>  
+</Tabs>
+
+`group` 与 `node_name` 用于区分队列订阅和广播订阅的消费者（默认分别为应用名和 hostname）。各驱动的连接配置（如 Kafka 的 brokers、NATS 的 url）见对应组件文档。
+
+## 订阅与退订
+
+`Subscribe` 的订阅语义与 `TopicSubscribe` 相同, 但会返回一个可退订的句柄:
+
+```go
+sub, err := bus.GetService().Subscribe(context.Background(), "event_bus", func(e *bus.Event) {
+	fmt.Println(string(e.Data))
+})
+if err != nil {
+	panic(err)
+}
+defer sub.Unsubscribe()
+```
 
 ## 基本使用
 
-### 基于nats
+### 基于 NATS
 
-基于nats的消息总线, 导入nats驱动即可, nats具体配置 见nats组件
+基于 NATS 的消息总线, 导入 NATS 驱动即可, NATS 的具体配置见 [NATS 组件](./nats.md)。
 ```go
 import (
     // nats总线
@@ -56,7 +77,7 @@ const (
 func main() {
 	ioc.DevelopmentSetup()
 
-	// 消息生产者
+	// 订阅消息
 	bus.GetService().TopicSubscribe(context.Background(), TEST_SUBJECT, func(e *bus.Event) {
 		fmt.Println(string(e.Data))
 	})
@@ -84,9 +105,9 @@ func main() {
 }
 ```
 
-### 基于kafka
+### 基于 Kafka
 
-基于kafka的消息总线, 导入kafka驱动即可, nats具体配置 见kafka组件
+基于 Kafka 的消息总线, 导入 Kafka 驱动即可, Kafka 的具体配置见 [Kafka 组件](./kafka.md)。
 ```go
 import (
     // kafka总线
@@ -118,7 +139,7 @@ const (
 func main() {
 	ioc.DevelopmentSetup()
 
-	// 消息生产者
+	// 订阅消息
 	bus.GetService().TopicSubscribe(context.Background(), TEST_SUBJECT, func(e *bus.Event) {
 		fmt.Println(string(e.Data))
 	})
@@ -146,9 +167,9 @@ func main() {
 }
 ```
 
-### 基于RabbitMQ
+### 基于 RabbitMQ
 
-基于rabbitmq的消息总线, 导入rabbitmq驱动即可, rabbitmq具体配置 见rabbitmq组件
+基于 RabbitMQ 的消息总线, 导入 RabbitMQ 驱动即可, RabbitMQ 的具体配置见 [RabbitMQ 组件](./rabbitmq.md)。
 ```go
 import (
     // rabbitmq总线
@@ -180,7 +201,7 @@ const (
 func main() {
 	ioc.DevelopmentSetup()
 
-	// 消息生产者
+	// 订阅消息
 	bus.GetService().TopicSubscribe(context.Background(), TEST_SUBJECT, func(e *bus.Event) {
 		fmt.Println(string(e.Data))
 	})

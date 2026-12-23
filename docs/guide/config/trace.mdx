@@ -7,27 +7,31 @@ OpenTelemetry 作为一个行业标准，得到了 40 多个可观测供应商�
 
 因此我们Trace标准采用 [opentelemetry](https://opentelemetry.io/docs/)
 
-##  默认配置
+## 默认配置
 
 <Tabs>
   <Tab label="toml">
 ```toml 
 [trace]
   enable = false
-  # 默认stdout, 用于开发调试, 生产推荐otlp 模式
-  provider = "otlp"
-  endpoint = "127.0.0.1:4317"
+  # 默认 stdout，用于开发调试；生产推荐 otlp
+  provider = "stdout"
+  endpoint = "localhost:4318"
   insecure = true
+  # 根 span 采样率，取值 0.0~1.0；0 表示根 span 不采样，只采样上游已采样的请求
+  trace_id_ratio = 0
 ```
 </Tab>
 <Tab label="env">
-</Tab>
 ```sh 
 TRACE_ENABLE=false
-TRACE_PROVIDER="otlp"
-OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="127.0.0.1:4317"
-TRACE_INSECURE = true
+TRACE_PROVIDER="stdout"
+TRACE_ENDPOINT="localhost:4318"
+TRACE_INSECURE=true
+# 注意：环境变量名是 TRACE_ 前缀加字段标签，采样率实际为 TRACE_TRACE_ID_RATIO
+TRACE_TRACE_ID_RATIO=0
 ```
+</Tab>
 </Tabs>
 
 ## 样例演示
@@ -36,7 +40,8 @@ TRACE_INSECURE = true
 
 ### 环境准备
 
-这里我们使用jaeger作为Trace Provider, 需要提前安装Jager
+这里使用 Jaeger 作为 Trace Provider，需要提前准备好 Jaeger，例如：
+
 ```sh
 docker run --rm --name jaeger \
   -p 16686:16686 \
@@ -44,12 +49,10 @@ docker run --rm --name jaeger \
   -p 4318:4318 \
   -p 5778:5778 \
   -p 9411:9411 \
-  -e OTEL_EXPORTER_OTLP_INSECURE=true \        # 明确禁用 TLS
-  -e OTEL_EXPORTER_OTLP_TRACES_INSECURE=true \ # 明确禁用 Traces 的 TLS
   cr.jaegertracing.io/jaegertracing/jaeger:2.10.0
 ```
 
-安装完成后，访问 http://127.0.0.1:16686/ 访问 Jaeger 页面
+启动后，访问 http://127.0.0.1:16686/ 查看 Jaeger 页面。
 
 + otlp go sdk 使用方法: https://opentelemetry.io/docs/languages/go/exporters/
 + jaeger 端口说明: https://www.jaegertracing.io/docs/1.55/getting-started/#all-in-one
@@ -92,122 +95,28 @@ defer span.End()
 ### 测试
 
 ```sh
-curl -H "traceparent: 00-30e3f16352ca27246d8866f519dfcc93-0000000000000001-01" http://localhost:8020/api/exapmle/v1/api.helloserviceapihandler/
+# 以 examples/http_gin 为例，开启 trace 后发起请求
+curl -H "traceparent: 00-30e3f16352ca27246d8866f519dfcc93-0000000000000001-01" http://localhost:8080/api/v1/hello_module/
 ```
 
 ## 采样策略
 
-该流程图展示了前端驱动的分布式追踪决策流程：
+是否采样由 `trace_id_ratio` 决定，取值范围是 0.0 到 1.0，默认 0：
 
-```mermaid
-flowchart TD
-    A[前端应用] --> B{决定是否开启追踪?}
-    
-    B -- 是 --> C[生成traceparent<br>包含Trace ID和flags=01]
-    B -- 否 --> D[不添加追踪头]
-    
-    C --> E[请求后端服务<br>携带traceparent头]
-    D --> E
-    
-    E --> F[后端服务接收请求]
-    
-    F --> G{检测追踪头?}
-    G -- 存在且已采样flags=01 --> H[采样器决策: 采样]
-    G -- 不存在或未采样flags=00 --> I[采样器决策: 不采样]
-    
-    H --> J[上报所有Span数据到Jaeger]
-    I --> K[丢弃所有Span数据]
-    
-    J --> L[Jaeger UI显示完整追踪链路]
-    K --> M[无操作, 零开销]
+- `0.0`：不采样根 span，只跟随上游的采样结果（默认）
+- `0.5`：根 span 采样 50%
+- `1.0`：采样所有根 span
+
+源码使用 `ParentBased(TraceIDRatioBased(ratio))`：有父 span 时跟随父 span 的采样结果，没有父 span 时按 `trace_id_ratio` 采样。需要采样根 span 时，在配置中设置：
+
+```toml
+[trace]
+  trace_id_ratio = 1.0
 ```
 
-TraceIDRatioBased(ratio float64) 确实是一个百分比采样器：参数范围：0.0 到 1.0 之间的浮点数
+例如前端/网关按 10% 采样，Go 服务保持 `trace_id_ratio = 0`，则 Go 服务只会记录上游已采样的请求。
 
-+ 0.0：不采样任何 trace（0%）
-+ 0.5：采样 50% 的请求
-+ 1.0：采样所有请求（100%）
-
-工作原理：基于 TraceID 进行哈希计算，确保相同的 TraceID 在不同服务中会有相同的采样决策
-
-推荐的采样策略:
-```sh
-前端/网关 (采样率: 10%)
-    ↓
-你的Go服务 (ParentBased + 根采样率: 0%)
-    ↓
-结果: 只有那10%被网关采样的请求会在你的服务中产生trace
-```
-
-<Tabs>
-  <Tab label="javascript">
-```js 
-function generateTraceparent() {
-    const version = '00';
-    // 生成32字符的随机十六进制作为Trace ID
-    const traceId = Array.from({length: 32}, () => 
-        Math.floor(Math.random() * 16).toString(16)
-    ).join('');
-    const spanId = '0000000000000001'; // 根跨度Span ID
-    const flags = '01'; // 01=已采样，00=未采样
-    
-    return `${version}-${traceId}-${spanId}-${flags}`;
-}
-```
-</Tab>
-<Tab label="golang">
-```go
-func TestGenerateTraceparentLikeJS(t *testing.T) {
-	// 仿照JavaScript版本实现
-	traceparent := generateTraceparent()
-	t.Logf("Generated traceparent: %s", traceparent)
-}
-
-func generateTraceparent() string {
-	const version = "00"
-
-	// 生成32字符的随机十六进制作为Trace ID
-	traceId := generateValidRandomHex(32)
-
-	// 生成16字符的随机十六进制作为Span ID
-	spanId := generateValidRandomHex(16)
-
-	// 01=已采样，00=未采样
-	flags := "01"
-
-	return fmt.Sprintf("%s-%s-%s-%s", version, traceId, spanId, flags)
-}
-
-// generateValidRandomHex 生成指定长度的随机十六进制字符串，确保不全为0
-func generateValidRandomHex(length int) string {
-	const hexChars = "0123456789abcdef"
-	result := make([]byte, length)
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-
-	// 生成随机十六进制字符串
-	for i := range result {
-		result[i] = hexChars[r.Intn(len(hexChars))]
-	}
-
-	// 确保不全为0（至少有一个非0字符）
-	allZeros := true
-	for _, b := range result {
-		if b != '0' {
-			allZeros = false
-			break
-		}
-	}
-
-	// 如果全为0，则将第一个字符设为1
-	if allZeros {
-		result[0] = '1'
-	}
-
-	return string(result)
-}
-```
-</Tab>
-</Tabs>
+W3C `traceparent` 的格式是 `00-<32位traceId>-<16位spanId>-<flags>`，`flags=01` 表示已采样；测试时可以直接在请求头中传入。
 
 
 ## 生产环境注意事项
@@ -229,14 +138,13 @@ import (
     "net/http"
     "time"
 
+    "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
     "go.opentelemetry.io/otel"
     "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
     "go.opentelemetry.io/otel/propagation"
     "go.opentelemetry.io/otel/sdk/resource"
     sdktrace "go.opentelemetry.io/otel/sdk/trace"
     semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
-    "google.golang.org/grpc"
-    "google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -246,7 +154,6 @@ func main() {
     traceExporter, err := otlptracegrpc.New(ctx,
         otlptracegrpc.WithEndpoint("localhost:4317"), // OTLP gRPC 收集器端点
         otlptracegrpc.WithInsecure(),                 // 开发环境使用非安全连接
-        // otlptracegrpc.WithDialOption(grpc.WithBlock()), // 可选：阻塞连接
     )
     if err != nil {
         log.Fatalf("failed to create trace exporter: %v", err)
@@ -289,7 +196,7 @@ func main() {
     http.HandleFunc("/hello", func(w http.ResponseWriter, r *http.Request) {
         // 手动创建一个Span来记录一些操作
         tracer := otel.Tracer("example-tracer")
-        ctx, span := tracer.Start(r.Context(), "my-handler-logic")
+        _, span := tracer.Start(r.Context(), "my-handler-logic")
         defer span.End()
 
         // 模拟一些工作

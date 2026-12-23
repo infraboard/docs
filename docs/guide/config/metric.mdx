@@ -15,46 +15,50 @@ metric 使用比较流行的[prometheus SDK](https://prometheus.io/docs/instrume
   endpoint = "/metrics"
 
 [metric.api_stats]
-enable = true
+  enable = true
 
-# 50线 90线 99线
+  # 统计 50、95、99 分位
+  request_summary = true
+  request_summary_name = "request_latency_percentile"
+  request_summary_objective = [0.5, 0.95, 0.99]
+  request_summary_max_age_second = 300
 
-request_summary = true
-request_summary_name = "http_request_duration"
-request_summary_objective = [0.5, 0.9, 0.99]
+  # 响应时长直方图（单位秒）
+  request_histogram = false
+  request_histogram_name = "http_request_duration"
+  request_histogram_bucket = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
 
-# 响应时长分布(单位毫秒)
+  # 请求总数
+  request_total = true
+  request_total_name = "http_request_total"
 
-request_histogram = false
-request_histogram_name = "http_request_duration"
-request_histogram_bucket = [100, 250, 500, 1000, 2500, 5000, 10000]
-
-# 请求总数
-
-request_total = true
-request_total_name = "http_request_total"
+  app_const_label_key = "app"
 
 ````
 </Tab>
 <Tab label="env">
-</Tab>
 ```sh
 METRIC_ENABLE=true
 METRIC_PROVIDER="prometheus"
 METRIC_ENDPOINT="/metrics"
 
-METRIC_API_STATS_ENABLE=true
-METRIC_API_STATS_REQUEST_HISTOGRAM=true
-METRIC_API_STATS_REQUEST_HISTOGRAM_NAME=http_request_duration
-METRIC_API_STATS_REQUEST_HISTOGRAM_BUCKET=100,250,500,1000,2500,5000,10000
-METRIC_API_STATS_REQUEST_SUMMARY=true
-METRIC_API_STATS_REQUEST_SUMMARY_NAME="http_request_duration"
-METRIC_API_STATS_REQUEST_SUMMARY_OBJECTIVE=0.5,0.9,0.99
-METRIC_API_STATS_REQUEST_TOTAL=true
-METRIC_API_STATS_REQUEST_TOTAL_NAME="http_request_total"
+# api_stats 的字段也使用 METRIC_ 前缀
+METRIC_APP_CONST_LABEL_KEY="app"
+METRIC_REQUEST_SUMMARY=true
+METRIC_REQUEST_SUMMARY_NAME="request_latency_percentile"
+METRIC_REQUEST_SUMMARY_OBJECTIVE=0.5,0.95,0.99
+METRIC_REQUEST_SUMMARY_MAX_AGE_SECOND=300
+METRIC_REQUEST_HISTOGRAM=false
+METRIC_REQUEST_HISTOGRAM_NAME="http_request_duration"
+METRIC_REQUEST_HISTOGRAM_BUCKET=0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10
+METRIC_REQUEST_TOTAL=true
+METRIC_REQUEST_TOTAL_NAME="http_request_total"
 ````
 
+</Tab>
 </Tabs>
+
+注：`api_stats` 子字段的环境变量同样使用 `METRIC_` 前缀，没有 `API_STATS_` 段；其中 `enable` 与顶层 `enable` 共用 `METRIC_ENABLE`，当前无法用环境变量分别控制。
 
 ## 基本使用
 
@@ -73,7 +77,7 @@ go_gc_duration_seconds_count 1
 ...
 ```
 
-### Gin框架
+### Gin 框架
 
 ```go
 // 非业务模块
@@ -83,11 +87,11 @@ _ "github.com/infraboard/mcube/v2/ioc/apps/metric/gin"
 ```sh
 $ mcube/examples/http_gin ‹master*› » go run main.go
 ...
-2023-12-27T11:21:07+08:00 INFO   metric/gin/metric.go:51 > Get the Metric using http://127.0.0.1:8080/metrics component:METRIC
+2026-01-01T00:00:00+08:00 INFO   metric/gin/metric.go:89 > Get the Metric using http://127.0.0.1:8080/metrics ... logger:metric
 ...
 ```
 
-### GoRestful框架
+### GoRestful 框架
 
 ```go
 // 非业务模块
@@ -97,24 +101,24 @@ _ "github.com/infraboard/mcube/v2/ioc/apps/metric/restful"
 ```sh
 $ mcube/examples/http_go_restful ‹master*› » go run main.go
 ...
-2023-12-27T11:18:40+08:00 INFO   metric/restful/metric.go:55 > Get the Metric using http://127.0.0.1:8080/metrics component:METRIC
+2026-01-01T00:00:00+08:00 INFO   metric/restful/metric.go:94 > Get the Metric using http://127.0.0.1:8080/metrics ... logger:metric
 ...
 ```
 
 ## API Stats
 
-默认统计了 API响应时长的 50线 90线 99线
+默认开启 Summary，统计 API 响应时长的 50、95、99 分位：
 
 访问: http://127.0.0.1:8080/metrics/
 
 ```
-# HELP http_request_duration Histogram of the duration of HTTP requests
-# TYPE http_request_duration summary
-http_request_duration{app="",method="GET",path="/metrics/",quantile="0.5"} 1.527666
-http_request_duration{app="",method="GET",path="/metrics/",quantile="0.9"} 5.361042
-http_request_duration{app="",method="GET",path="/metrics/",quantile="0.99"} 5.361042
-http_request_duration_sum{app="",method="GET",path="/metrics/"} 7.5801240000000005
-http_request_duration_count{app="",method="GET",path="/metrics/"} 3
+# HELP request_latency_percentile Histogram of the duration of HTTP requests
+# TYPE request_latency_percentile summary
+request_latency_percentile{app="",method="GET",path="/metrics/",quantile="0.5"} 1.527666
+request_latency_percentile{app="",method="GET",path="/metrics/",quantile="0.95"} 5.361042
+request_latency_percentile{app="",method="GET",path="/metrics/",quantile="0.99"} 5.361042
+request_latency_percentile_sum{app="",method="GET",path="/metrics/"} 7.5801240000000005
+request_latency_percentile_count{app="",method="GET",path="/metrics/"} 3
 # HELP http_request_total Total number of HTTP rquests
 # TYPE http_request_total counter
 http_request_total{app="",method="GET",path="/metrics/",status_code="200"} 3
@@ -122,7 +126,7 @@ http_request_total{app="",method="GET",path="/metrics/",status_code="200"} 3
 
 ## 自定义指标
 
-这里使用prometheus SDK提供的默认注册表, 因此只需要将编写好的自定义采集器 注册到 默认注册表即可
+这里使用 Prometheus SDK 提供的默认注册表，只需要把编写好的自定义采集器注册到默认注册表即可。
 
 ### 编写Collector
 
@@ -171,28 +175,28 @@ func (c *EventCollect) Collect(ch chan<- prometheus.Metric) {
 ```go
 // 控制器初始化
 func (i *HelloServiceImpl) Init() error {
-	// 从Ioc总获取GORM DB对象, GORM相关配置已经托管给Ioc
-	// Ioc会负责GORM的配置读取和为你初始化DB对象实例,以及关闭
+	// 从 IoC 中获取 GORM DB 对象，GORM 相关配置已经托管给 IoC
+	// IoC 会负责 GORM 的配置读取和为你初始化 DB 对象实例，以及关闭
 	i.db = datasource.DB()
 
 	// 将采集器注册到默认注册表
-	i.colector = NewEventCollect()
-	prometheus.MustRegister(i.colector)
+	i.collector = NewEventCollect()
+	prometheus.MustRegister(i.collector)
 	return nil
 }
 ```
 
 ### 自定义指标处理
 
-在业务控制器内，根据实际情况使用自定义指标纪录应用当前状态:
+在业务控制器内，根据实际情况使用自定义指标记录应用当前状态：
 
 ```go
 // 具体业务逻辑
 func (i *HelloServiceImpl) Hello() string {
-	// 模拟存储失败报错, 然后调用采集器纪录状态
+	// 模拟存储失败报错, 然后调用采集器记录状态
 	err := errors.New("save event error")
 	if err != nil {
-		i.colector.Inc()
+		i.collector.Inc()
 	}
 
 	return "hello world"
@@ -201,7 +205,7 @@ func (i *HelloServiceImpl) Hello() string {
 
 ### 自定义指标验证
 
-最后访问: http://127.0.0.1:8020/metrics
+最后访问: http://127.0.0.1:8080/metrics
 
 ```
 # HELP save_event_error_count 事件入库失败个数统计
