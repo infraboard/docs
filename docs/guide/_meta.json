@@ -18,6 +18,13 @@
   },
   {
     "type": "dir",
+    "name": "cases",
+    "label": "项目案例",
+    "collapsible": true,
+    "collapsed": false
+  },
+  {
+    "type": "dir",
     "name": "config",
     "label": "应用配置",
     "collapsible": true,

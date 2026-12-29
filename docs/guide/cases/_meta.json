@@ -1,0 +1,12 @@
+[
+  {
+    "type": "file",
+    "name": "index",
+    "label": "全部案例"
+  },
+  {
+    "type": "file",
+    "name": "shipdeck",
+    "label": "ShipDeck"
+  }
+]

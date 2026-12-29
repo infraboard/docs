@@ -38,4 +38,7 @@ features:
   - title: AI 开发规范
     details: 提供 mcube-app-dev skill，把设计流程、工程约定和 review 门禁交给 AI 助手执行。
     link: /guide/ai
+  - title: 项目案例
+    details: ShipDeck：基于 mcube 构建的开源软件交付平台，覆盖构建、发布、权限和 AI 协作。
+    link: /guide/cases/shipdeck
 ---

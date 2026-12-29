@@ -1,0 +1,100 @@
+# ShipDeck：用 mcube 打造的软件交付平台
+
+[ShipDeck](https://github.com/infraboard/shipdeck) 是 infraboard 开源的、可自托管的软件交付平台：把写代码、跑流水线、过质量门禁、切流量和上线放进同一条流程里，让版本走到哪了、下一步该做什么、能不能回退都能在一个地方看到。AI 也可以参与，但只在被允许的范围内。
+
+这也是一个真实的 mcube 项目案例。ShipDeck 在 `go.mod` 中直接依赖 `github.com/infraboard/mcube/v2`，业务代码里使用了 mcube 的 IoC、GoRestful、统一异常、响应、数据源、缓存、锁、消息等一整套基础能力。
+
+[GitHub 仓库](https://github.com/infraboard/shipdeck) · [产品说明](https://github.com/infraboard/shipdeck/blob/main/docs/%E4%BA%A7%E5%93%81%E8%AF%B4%E6%98%8E.md) · [架构说明](https://github.com/infraboard/shipdeck/blob/main/docs/ARCHITECTURE.md)
+
+![ShipDeck 产品场景](/img/cases/shipdeck/product-scenario.png)
+
+## 它解决什么问题
+
+一次软件上线，经常要回答这些问题：
+
+- 这次构建为什么失败？
+- 发到哪个环境了？
+- 门禁还差哪一项？
+- 现在切了多少流量，要不要回滚？
+
+这些答案过去散在流水线日志、发布单、聊天窗口和人的记忆里。ShipDeck 把这些东西收到同一个工作区：版本、制品、发布意图、发布会话和服务部署都有对应的页面和状态。
+
+它覆盖的主要能力包括：
+
+- **应用发布**：直发、灰度滚动、金丝雀、蓝绿分批、逐台等方式
+- **发布会话**：在一个工作区里推进阶段、看进度、切流量、确认验证或回滚
+- **全链路发布**：多个服务共享发布标记，一起升级
+- **执行 Agent**：从目标环境主动出站连接控制面，不需要把集群暴露到公网
+- **AI 协作**：控制台内有页内助手，也可以把自己的模型通过 MCP 接进来
+- **自托管**：数据、运行环境和模型密钥都在自己的基础设施里
+
+## 为什么适合作为 mcube 案例
+
+ShipDeck 不是只有一个 HelloWorld 接口的演示，而是一个由多个业务域组成的完整平台：
+
+- 用 `server/mcenter` 处理登录、Token、角色和 API Key
+- 用 `server/flow` 处理流水线、任务和制品
+- 用 `server/mdeploy` 处理应用发布、发布会话和流量动作
+- 用 `server/cmdb` 处理环境、设施和资源
+- 用 `server/ai` 处理助手、知识、MCP 和模型接入
+- 用 `agent/` 处理执行端的连接和任务执行
+
+这些域都有自己的接口、实现和 API，注册到 mcube 的 IoC 容器里。mcube 负责对象装配、配置加载和基础组件；发布状态机、权限判断这些业务逻辑仍然留在 ShipDeck 自己的领域代码里。
+
+这正好对应 mcube 提倡的业务组织方式：先按业务边界分区，再在边界内实现自己的领域逻辑。
+
+## 用到的 mcube 能力
+
+| 能力 | 在 ShipDeck 里的使用 |
+| --- | --- |
+| 应用骨架 | `ioc` 管理各业务域的对象和依赖；API 和 Controller 分别注册到对应命名空间 |
+| HTTP 接口 | `ioc/config/gorestful` 提供 HTTP 路由，`http/restful/response` 统一成功和失败响应，`http/request` 处理分页请求参数 |
+| 业务异常 | `exception` 统一错误码、reason、message 和 HTTP 状态码 |
+| 数据访问 | `ioc/config/datasource` 提供 GORM 数据库对象，`ioc/config/redis` 提供 Redis 客户端 |
+| 缓存与锁 | `ioc/config/cache`、`ioc/config/gocache`、`ioc/config/lock` |
+| 消息与任务 | `ioc/config/bus` 及 NATS / RabbitMQ 驱动，`ioc/config/mcron` 处理定时任务 |
+| 配置与日志 | `ioc/config/application`、`ioc/config/log` 等统一配置加载 |
+| 校验 | `ioc/config/validator` 校验请求结构 |
+| 可观测性 | `ioc/apps/health/restful`、`ioc/apps/metric/restful`、`ioc/apps/apidoc/restful` 提供健康检查、指标和接口文档 |
+| 加密与脱敏 | `crypto/aes_gcm`、`desense` 等公共能力 |
+
+项目里的实际 import 比这张表更多；这里列的是 mcube 在 ShipDeck 中承担的公共基础设施部分。
+
+![ShipDeck 运行时架构](/img/cases/shipdeck/arch-runtime.png)
+
+## 可以借鉴的地方
+
+- **先分领域，再组织接口和实现**。ShipDeck 的 `server/` 下是按业务域划分的包，不是横跨所有业务的 `controller/`、`dao/` 目录。
+- **框架负责公共能力，业务状态机自己管**。IoC、配置、HTTP、日志、指标这些交给 mcube；发布流程怎么走、什么情况下允许回滚，由 ShipDeck 的领域代码决定。
+- **权限和 AI 放在同一个执行面**。人和 AI 走同一套权限检查，AI 默认只读，写入要授权并留下记录。这是把 AI 做成产品能力时很值得参考的一点。
+- **每个领域都有清楚的接口边界**。调用方依赖接口，不直接进入对方的 `impl`。
+
+## 界面
+
+![ShipDeck 工作台](/img/cases/shipdeck/console-dashboard.png)
+
+应用发布与发布会话：
+
+![ShipDeck 应用发布](/img/cases/shipdeck/console-application-releases-preview.png)
+
+![ShipDeck 发布会话](/img/cases/shipdeck/console-release-sessions-preview.png)
+
+页内助手会根据当前页面和发布会话的上下文回答问题：
+
+![ShipDeck 页内助手](/img/cases/shipdeck/console-assistant-preview.png)
+
+## 本地运行
+
+需要 Go 1.26+、Node 22.18+ 和 Docker。依赖和启动步骤见 [ShipDeck README](https://github.com/infraboard/shipdeck#开始使用)：
+
+```bash
+git clone https://github.com/infraboard/shipdeck.git
+cd shipdeck
+
+make deps-up      # 启动本地依赖
+make run-server   # 控制面
+make run-agent    # 执行 Agent，另开一个终端
+make run-web      # 控制台，默认 http://localhost:5173
+```
+
+如果你对它的部署流程、数据模型或 AI 集成方式感兴趣，可以继续阅读 [产品说明](https://github.com/infraboard/shipdeck/blob/main/docs/%E4%BA%A7%E5%93%81%E8%AF%B4%E6%98%8E.md) 和 [架构说明](https://github.com/infraboard/shipdeck/blob/main/docs/ARCHITECTURE.md)。
